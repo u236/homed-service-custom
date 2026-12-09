@@ -273,9 +273,6 @@ void Controller::mqttReceived(const QByteArray &message, const QMqttTopicName &t
 
                 if (!device.isNull())
                 {
-                    if (device->id() != id || device->name() != name)
-                        deviceEvent(device.data(), Event::aboutToRename);
-
                     service = device->service();
                     properies = device->endpoints().value(DEFAULT_ENDPOINT)->properties();
                 }
@@ -291,6 +288,17 @@ void Controller::mqttReceived(const QByteArray &message, const QMqttTopicName &t
 
                 if (index >= 0)
                 {
+                    const Device &current = m_devices->at(index);
+
+                    if (m_devices->compare(current, device))
+                    {
+                        publishEvent(device->name(), Event::unchanged);
+                        break;
+                    }
+
+                    if (current->id() != device->id() || current->name() != device->name())
+                        deviceEvent(current.data(), Event::aboutToRename);
+
                     device->endpoints().value(DEFAULT_ENDPOINT)->properties() = properies;
                     m_devices->replace(index, device);
                     logInfo << device << "successfully updated";

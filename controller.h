@@ -32,6 +32,7 @@ public:
         aboutToRename,
         added,
         updated,
+        unchanged,
         removed
     };
 

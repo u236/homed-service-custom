@@ -87,6 +87,7 @@ public:
     ~DeviceList(void);
 
     inline bool names(void) { return m_names; }
+    inline bool compare(const Device &device, const Device &other) { return serializeDevice(device) == serializeDevice(other); }
 
     void init(void);
     void storeDatabase(bool sync = false);
@@ -107,6 +108,8 @@ private:
 
     void unserializeDevices(const QJsonArray &devices);
     void unserializeProperties(const QJsonObject &properties);
+
+    QJsonObject serializeDevice(const Device &device);
 
     QJsonArray serializeDevices(void);
     QJsonObject serializeProperties(void);

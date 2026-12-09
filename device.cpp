@@ -203,108 +203,110 @@ void DeviceList::unserializeProperties(const QJsonObject &properties)
         logInfo << "Properties restored";
 }
 
+QJsonObject DeviceList::serializeDevice(const Device &device)
+{
+    const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
+    QJsonObject json, options, bindings;
+    QJsonArray exposes;
+
+    for (auto it = device->options().begin(); it != device->options().end(); it++)
+    {
+        QString expose = it.key().split('_').value(0);
+        QMap <QString, QVariant> option, map;
+        QJsonObject data;
+
+        if (it.value().type() != QVariant::Map)
+        {
+            options.insert(it.key(), QJsonValue::fromVariant(it.value()));
+            continue;
+        }
+
+        option = m_exposeOptions.value(expose).toMap();
+        map = it.value().toMap();
+
+        for (auto it = option.begin(); it != option.end(); it++)
+            if (map.value(it.key()) == it.value())
+                map.remove(it.key());
+
+        data = QJsonObject::fromVariantMap(map);
+
+        if (map.isEmpty() || (it.key().contains('_') && options.value(expose) == data))
+            continue;
+
+        options.insert(it.key(), data);
+    }
+
+    for (auto it = endpoint->bindings().begin(); it != endpoint->bindings().end(); it++)
+    {
+        QJsonObject binding;
+
+        if (!it.value()->inTopic().isEmpty())
+        {
+            if (!it.value()->inPattern().isEmpty())
+                binding.insert("inPattern", it.value()->inPattern());
+
+            binding.insert("inTopic", it.value()->inTopic());
+        }
+
+        if (!it.value()->outTopic().isEmpty())
+        {
+            if (!it.value()->outPattern().isEmpty())
+                binding.insert("outPattern", it.value()->outPattern());
+
+            if (it.value()->retain())
+                binding.insert("retain", it.value()->retain());
+
+            binding.insert("outTopic", it.value()->outTopic());
+        }
+
+        if (binding.isEmpty())
+            continue;
+
+        bindings.insert(it.key(), binding);
+    }
+
+    for (int i = 0; i < endpoint->exposes().count(); i++)
+        exposes.append(endpoint->exposes().at(i)->name());
+
+    json.insert("id", device->id());
+    json.insert("real", device->real());
+    json.insert("active", device->active());
+    json.insert("discovery", device->discovery());
+    json.insert("cloud", device->cloud());
+
+    if (device->name() != device->id())
+        json.insert("name", device->name());
+
+    if (!device->service().isEmpty())
+        json.insert("service", device->service());
+
+    if (!device->availabilityTopic().isEmpty())
+        json.insert("availabilityTopic", device->availabilityTopic());
+
+    if (!device->availabilityPattern().isEmpty())
+        json.insert("availabilityPattern", device->availabilityPattern());
+
+    if (!device->note().isEmpty())
+        json.insert("note", device->note());
+
+    if (!exposes.isEmpty())
+        json.insert("exposes", exposes);
+
+    if (!options.isEmpty())
+        json.insert("options", options);
+
+    if (!bindings.isEmpty())
+        json.insert("bindings", bindings);
+
+    return json;
+}
+
 QJsonArray DeviceList::serializeDevices(void)
 {
     QJsonArray array;
 
     for (int i = 0; i < count(); i++)
-    {
-        const Device &device = at(i);
-        const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
-        QJsonObject json, options, bindings;
-        QJsonArray exposes;
-
-        for (auto it = device->options().begin(); it != device->options().end(); it++)
-        {
-            QString expose = it.key().split('_').value(0);
-            QMap <QString, QVariant> option, map;
-            QJsonObject data;
-
-            if (it.value().type() != QVariant::Map)
-            {
-                options.insert(it.key(), QJsonValue::fromVariant(it.value()));
-                continue;
-            }
-
-            option = m_exposeOptions.value(expose).toMap();
-            map = it.value().toMap();
-
-            for (auto it = option.begin(); it != option.end(); it++)
-                if (map.value(it.key()) == it.value())
-                    map.remove(it.key());
-
-            data = QJsonObject::fromVariantMap(map);
-
-            if (map.isEmpty() || (it.key().contains('_') && options.value(expose) == data))
-                continue;
-
-            options.insert(it.key(), data);
-        }
-
-        for (auto it = endpoint->bindings().begin(); it != endpoint->bindings().end(); it++)
-        {
-            QJsonObject binding;
-
-            if (!it.value()->inTopic().isEmpty())
-            {
-                if (!it.value()->inPattern().isEmpty())
-                    binding.insert("inPattern", it.value()->inPattern());
-
-                binding.insert("inTopic", it.value()->inTopic());
-            }
-
-            if (!it.value()->outTopic().isEmpty())
-            {
-                if (!it.value()->outPattern().isEmpty())
-                    binding.insert("outPattern", it.value()->outPattern());
-
-                if (it.value()->retain())
-                    binding.insert("retain", it.value()->retain());
-
-                binding.insert("outTopic", it.value()->outTopic());
-            }
-
-            if (binding.isEmpty())
-                continue;
-
-            bindings.insert(it.key(), binding);
-        }
-
-        for (int i = 0; i < endpoint->exposes().count(); i++)
-            exposes.append(endpoint->exposes().at(i)->name());
-
-        json.insert("id", device->id());
-        json.insert("real", device->real());
-        json.insert("active", device->active());
-        json.insert("discovery", device->discovery());
-        json.insert("cloud", device->cloud());
-
-        if (device->name() != device->id())
-            json.insert("name", device->name());
-
-        if (!device->service().isEmpty())
-            json.insert("service", device->service());
-
-        if (!device->availabilityTopic().isEmpty())
-            json.insert("availabilityTopic", device->availabilityTopic());
-
-        if (!device->availabilityPattern().isEmpty())
-            json.insert("availabilityPattern", device->availabilityPattern());
-
-        if (!device->note().isEmpty())
-            json.insert("note", device->note());
-
-        if (!exposes.isEmpty())
-            json.insert("exposes", exposes);
-
-        if (!options.isEmpty())
-            json.insert("options", options);
-
-        if (!bindings.isEmpty())
-            json.insert("bindings", bindings);
-
-        array.append(json);
-    }
+        array.append(serializeDevice(at(i)));
 
     return array;
 }
