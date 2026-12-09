@@ -57,6 +57,9 @@ private:
     void publishEvent(const QString &name, Event event);
     void deviceEvent(DeviceObject *device, Event event);
 
+    void updateDevice(const QString &deviceName, const QJsonObject &data);
+    void removeDevice(const QString &deviceName);
+
     QVariant parsePattern(QString string, const QVariant &data);
 
 public slots:

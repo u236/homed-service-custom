@@ -70,6 +70,89 @@ void Controller::deviceEvent(DeviceObject *device, Event event)
     publishEvent(device->name(), event);
 }
 
+void Controller::updateDevice(const QString &deviceName, const QJsonObject &data)
+{
+    int index = -1;
+    QString id = mqttSafe(data.value("id").toString()), name = mqttSafe(data.value("name").toString()), service;
+    Device device = m_devices->byName(deviceName, &index), other = m_devices->byName(id);
+    QMap <QString, QVariant> properies;
+
+    if (device != other && !other.isNull())
+    {
+        logWarning << "Device" << id << "update failed, identifier already in use";
+        publishEvent(name, Event::idDuplicate);
+        return;
+    }
+
+    other = m_devices->byName(name);
+
+    if (device != other && !other.isNull())
+    {
+        logWarning << "Device" << name << "update failed, name already in use";
+        publishEvent(name, Event::nameDuplicate);
+        return;
+    }
+
+    if (!device.isNull())
+    {
+        service = device->service();
+        properies = device->endpoints().value(DEFAULT_ENDPOINT)->properties();
+    }
+
+    device = m_devices->parse(data, service);
+
+    if (device.isNull())
+    {
+        logWarning << "Device" << name << "update failed, data is incomplete";
+        publishEvent(name, Event::incompleteData);
+        return;
+    }
+
+    if (index >= 0)
+    {
+        const Device &current = m_devices->at(index);
+
+        if (m_devices->compare(current, device))
+        {
+            publishEvent(device->name(), Event::unchanged);
+            return;
+        }
+
+        if (current->id() != device->id() || current->name() != device->name())
+            deviceEvent(current.data(), Event::aboutToRename);
+
+        device->endpoints().value(DEFAULT_ENDPOINT)->properties() = properies;
+        m_devices->replace(index, device);
+        logInfo << device << "successfully updated";
+        deviceEvent(device.data(), Event::updated);
+    }
+    else
+    {
+        m_devices->append(device);
+        logInfo << device << "successfully added";
+        deviceEvent(device.data(), Event::added);
+    }
+
+    m_devices->storeDatabase(true);
+    m_devices->storeProperties();
+}
+
+void Controller::removeDevice(const QString &deviceName)
+{
+    int index = -1;
+    const Device &device = m_devices->byName(deviceName, &index);
+
+    if (index < 0)
+        return;
+
+    m_devices->removeAt(index);
+    logInfo << device << "removed";
+    deviceEvent(device.data(), Event::removed);
+
+    m_devices->storeDatabase(true);
+    m_devices->storeProperties();
+}
+
 QVariant Controller::parsePattern(QString string, const QVariant &data)
 {
     QRegExp replace("\\{\\{[^\\{\\}]*\\}\\}"), split("\\s+(?=(?:[^']*['][^']*['])*[^']*$)");
@@ -249,87 +332,13 @@ void Controller::mqttReceived(const QByteArray &message, const QMqttTopicName &t
 
             case Command::updateDevice:
             {
-                int index = -1;
-                QJsonObject data = json.value("data").toObject();
-                QString id = mqttSafe(data.value("id").toString()), name = mqttSafe(data.value("name").toString()), service;
-                Device device = m_devices->byName(json.value("device").toString(), &index), other = m_devices->byName(id);
-                QMap <QString, QVariant> properies;
-
-                if (device != other && !other.isNull())
-                {
-                    logWarning << "Device" << id << "update failed, identifier already in use";
-                    publishEvent(name, Event::idDuplicate);
-                    break;
-                }
-
-                other = m_devices->byName(name);
-
-                if (device != other && !other.isNull())
-                {
-                    logWarning << "Device" << name << "update failed, name already in use";
-                    publishEvent(name, Event::nameDuplicate);
-                    break;
-                }
-
-                if (!device.isNull())
-                {
-                    service = device->service();
-                    properies = device->endpoints().value(DEFAULT_ENDPOINT)->properties();
-                }
-
-                device = m_devices->parse(data, service);
-
-                if (device.isNull())
-                {
-                    logWarning << "Device" << name << "update failed, data is incomplete";
-                    publishEvent(name, Event::incompleteData);
-                    break;
-                }
-
-                if (index >= 0)
-                {
-                    const Device &current = m_devices->at(index);
-
-                    if (m_devices->compare(current, device))
-                    {
-                        publishEvent(device->name(), Event::unchanged);
-                        break;
-                    }
-
-                    if (current->id() != device->id() || current->name() != device->name())
-                        deviceEvent(current.data(), Event::aboutToRename);
-
-                    device->endpoints().value(DEFAULT_ENDPOINT)->properties() = properies;
-                    m_devices->replace(index, device);
-                    logInfo << device << "successfully updated";
-                    deviceEvent(device.data(), Event::updated);
-                }
-                else
-                {
-                    m_devices->append(device);
-                    logInfo << device << "successfully added";
-                    deviceEvent(device.data(), Event::added);
-                }
-
-                m_devices->storeDatabase(true);
-                m_devices->storeProperties();
+                updateDevice(json.value("device").toString(), json.value("data").toObject());
                 break;
             }
 
             case Command::removeDevice:
             {
-                int index = -1;
-                const Device &device = m_devices->byName(json.value("device").toString(), &index);
-
-                if (index >= 0)
-                {
-                    m_devices->removeAt(index);
-                    logInfo << device << "removed";
-                    deviceEvent(device.data(), Event::removed);
-                    m_devices->storeDatabase(true);
-                    m_devices->storeProperties();
-                }
-
+                removeDevice(json.value("device").toString());
                 break;
             }
 
