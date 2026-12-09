@@ -245,6 +245,7 @@ void Controller::quit(void)
 
 void Controller::mqttConnected(void)
 {
+    mqttSubscribe(mqttTopic("%1/#").arg(serviceTopic()));
     mqttSubscribe(mqttTopic("command/%1").arg(serviceTopic()));
     mqttSubscribe(mqttTopic("fd/%1/#").arg(serviceTopic()));
     mqttSubscribe(mqttTopic("td/%1/#").arg(serviceTopic()));
@@ -318,7 +319,45 @@ void Controller::mqttReceived(const QByteArray &message, const QMqttTopicName &t
         }
     }
 
-    if (subTopic == QString("command/%1").arg(serviceTopic()))
+    if (subTopic.startsWith(QString("%1/").arg(serviceTopic())))
+    {
+        QString id = subTopic.remove(QString("%1/").arg(serviceTopic()));
+        Device device = m_devices->byName(id);
+        QJsonObject data;
+
+        if (id.contains('/'))
+            return;
+
+        if (!device.isNull() && device->service() != "mqtt")
+        {
+            logWarning << "Device" << id << "update failed, identifier already in use";
+            return;
+        }
+
+        if (message.isEmpty())
+        {
+            removeDevice(id);
+            return;
+        }
+
+        if (!device.isNull())
+            data = QJsonObject {{"name", device->name()}, {"note", device->note()}, {"active", device->active()}, {"discovery", device->discovery()}, {"cloud", device->cloud()}};
+
+        for (auto it = json.begin(); it != json.end(); it++)
+        {
+            if (data.contains(it.key()))
+                continue;
+
+            data.insert(it.key(), it.value());
+        }
+
+        data.insert("id", id);
+        data.insert("service", "mqtt");
+        data.insert("real", true);
+
+        updateDevice(id, data);
+    }
+    else if (subTopic == QString("command/%1").arg(serviceTopic()))
     {
         switch (static_cast <Command> (m_commands.keyToValue(json.value("action").toString().toUtf8().constData())))
         {
