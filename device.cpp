@@ -44,7 +44,6 @@ void DeviceList::init(void)
 
     json = QJsonDocument::fromJson(m_databaseFile.readAll()).object();
     unserializeDevices(json.value("devices").toArray());
-
     m_databaseFile.close();
 
     if (!m_propertiesFile.open(QFile::ReadOnly))
@@ -190,17 +189,18 @@ void DeviceList::unserializeProperties(const QJsonObject &properties)
     for (int i = 0; i < count(); i++)
     {
         const Device &device = at(i);
-        const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
 
-        if (properties.contains(device->id()))
-        {
-            endpoint->properties() = properties.value(device->id()).toObject().toVariantMap();
-            check = true;
-        }
+        if (!properties.contains(device->id()))
+            continue;
+
+        device->endpoints().value(DEFAULT_ENDPOINT)->properties() = properties.value(device->id()).toObject().toVariantMap();
+        check = true;
     }
 
-    if (check)
-        logInfo << "Properties restored";
+    if (!check)
+        return;
+
+    logInfo << "Properties restored";
 }
 
 QJsonObject DeviceList::serializeDevice(const Device &device)

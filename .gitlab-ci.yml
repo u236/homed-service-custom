@@ -1,7 +1,9 @@
 variables:
   NAME: homed-custom
   PACKAGE_EXTRA: mkdir -p deploy/data/opt/homed-custom
-  DOCKER_EXTRA: cp -r ../homed-common/deploy/data/usr/share/homed-common deploy/docker/share
+  DOCKER_EXTRA: >
+    mkdir deploy/docker/share;
+    cp -r ../homed-common/deploy/data/usr/share/homed-common deploy/docker/share/homed-common
 
 include:
 - project: 'homed/services/homed-common'
