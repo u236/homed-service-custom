@@ -93,22 +93,20 @@ Device DeviceList::parse(const QJsonObject &json, const QString &service)
 
     if (!id.isEmpty() && !exposes.isEmpty())
     {
-        device = Device(new DeviceObject(id, json.value("service").toString(service), json.value("availabilityTopic").toString(), json.value("availabilityPattern").toString(), mqttSafe(json.value("name").toString())));
+        device = Device(new DeviceObject(id, mqttSafe(json.value("name").toString())));
         endpoint = Endpoint(new EndpointObject(DEFAULT_ENDPOINT, device));
 
-        if (json.contains("active"))
-            device->setActive(json.value("active").toBool());
-
-        if (json.contains("discovery"))
-            device->setDiscovery(json.value("discovery").toBool());
-
-        if (json.contains("cloud"))
-            device->setCloud(json.value("cloud").toBool());
-
-        device->setNote(json.value("note").toString());
+        device->setActive(json.value("active").toBool(true));
+        device->setDiscovery(json.value("discovery").toBool());
+        device->setCloud(json.value("cloud").toBool());
         device->setReal(json.value("real").toBool());
-        device->options() = json.value("options").toObject().toVariantMap();
+        device->setNote(json.value("note").toString());
+        device->setService(json.value("service").toString(service));
+        device->setAvailabilityTopic(json.value("availabilityTopic").toString());
+        device->setAvailabilityPattern(json.value("availabilityPattern").toString());
+
         device->endpoints().insert(endpoint->id(), endpoint);
+        device->options() = json.value("options").toObject().toVariantMap();
 
         for (auto it = exposes.begin(); it != exposes.end(); it++)
         {
@@ -206,8 +204,11 @@ void DeviceList::unserializeProperties(const QJsonObject &properties)
 QJsonObject DeviceList::serializeDevice(const Device &device)
 {
     const Endpoint &endpoint = device->endpoints().value(DEFAULT_ENDPOINT);
-    QJsonObject json, options, bindings;
+    QJsonObject json = {{"id", device->id()}, {"name", device->name()}, {"active", device->active()}, {"discovery", device->discovery()}, {"cloud", device->cloud()}, {"real", device->real()}}, options, bindings;
     QJsonArray exposes;
+
+    for (int i = 0; i < endpoint->exposes().count(); i++)
+        exposes.append(endpoint->exposes().at(i)->name());
 
     for (auto it = device->options().begin(); it != device->options().end(); it++)
     {
@@ -265,17 +266,8 @@ QJsonObject DeviceList::serializeDevice(const Device &device)
         bindings.insert(it.key(), binding);
     }
 
-    for (int i = 0; i < endpoint->exposes().count(); i++)
-        exposes.append(endpoint->exposes().at(i)->name());
-
-    json.insert("id", device->id());
-    json.insert("real", device->real());
-    json.insert("active", device->active());
-    json.insert("discovery", device->discovery());
-    json.insert("cloud", device->cloud());
-
-    if (device->name() != device->id())
-        json.insert("name", device->name());
+    if (!device->note().isEmpty())
+        json.insert("note", device->note());
 
     if (!device->service().isEmpty())
         json.insert("service", device->service());
@@ -285,9 +277,6 @@ QJsonObject DeviceList::serializeDevice(const Device &device)
 
     if (!device->availabilityPattern().isEmpty())
         json.insert("availabilityPattern", device->availabilityPattern());
-
-    if (!device->note().isEmpty())
-        json.insert("note", device->note());
 
     if (!exposes.isEmpty())
         json.insert("exposes", exposes);

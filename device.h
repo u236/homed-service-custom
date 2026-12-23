@@ -56,15 +56,20 @@ class DeviceObject : public AbstractDeviceObject
 
 public:
 
-    DeviceObject(const QString &id, const QString &service, const QString &availabilityTopic, const QString &availabilityPattern, const QString name) :
-        AbstractDeviceObject(name.isEmpty() ? id : name), m_timer(new QTimer(this)), m_id(id), m_service(service), m_availabilityTopic(availabilityTopic), m_availabilityPattern(availabilityPattern), m_real(false) {}
+    DeviceObject(const QString &id, const QString &name) :
+        AbstractDeviceObject(name.isEmpty() ? id : name), m_timer(new QTimer(this)), m_id(id), m_real(false) {}
 
     inline QTimer *timer(void) { return m_timer; }
-
     inline QString id(void) { return m_id; }
+
     inline QString service(void) { return m_service; }
+    inline void setService(const QString &value) { m_service = value; }
+
     inline QString availabilityTopic(void) { return m_availabilityTopic; }
+    inline void setAvailabilityTopic(const QString &value) { m_availabilityTopic = value; }
+
     inline QString availabilityPattern(void) { return m_availabilityPattern; }
+    inline void setAvailabilityPattern(const QString &value) { m_availabilityPattern = value; }
 
     inline bool real(void) { return m_real; }
     inline void setReal(bool value) { m_real = value; }
